@@ -43,28 +43,35 @@ def equalize_histogram(image):
     return lookup[image]
 
 def sobel_edges(image):
-    if image.ndim != 2 or image.dtype != np.uint8:
-        raise ValueError("Sobel requires an 8-bit grayscale image.")
+        if image.dtype != np.uint8:
+            raise ValueError("Sobel requires an 8-bit image.")
 
-    padded = np.pad(image.astype(float), 1, mode="edge")
-    windows = np.lib.stride_tricks.sliding_window_view(padded, (3, 3))
+        if image.ndim == 3 and image.shape[2] in (3, 4):
+            rgb = image[..., :3]
+            brightness = rgb @ np.array([0.299, 0.587, 0.114])
+            image = np.rint(brightness).astype(np.uint8)
+        elif image.ndim != 2:
+            raise ValueError("Choose a grayscale, RGB, or RGBA image.")
 
-    kernel_x = np.array([
-        [-1, 0, 1],
-        [-2, 0, 2],
-        [-1, 0, 1],
-    ])
-    kernel_y = kernel_x.T
+        padded = np.pad(image.astype(float), 1, mode="edge")
+        windows = np.lib.stride_tricks.sliding_window_view(padded, (3, 3))
 
-    gx = np.einsum("ijkl,kl->ij", windows, kernel_x)
-    gy = np.einsum("ijkl,kl->ij", windows, kernel_y)
-    strength = np.hypot(gx, gy)
+        kernel_x = np.array([
+            [-1, 0, 1],
+            [-2, 0, 2],
+            [-1, 0, 1],
+        ])
+        kernel_y = kernel_x.T
 
-    strongest = strength.max()
-    if strongest == 0:
-        return np.zeros_like(image)
+        gx = np.einsum("ijkl,kl->ij", windows, kernel_x)
+        gy = np.einsum("ijkl,kl->ij", windows, kernel_y)
+        strength = np.hypot(gx, gy)
 
-    return np.rint(255 * strength / strongest).astype(np.uint8)
+        strongest = strength.max()
+        if strongest == 0:
+            return np.zeros_like(image)
+
+        return np.rint(255 * strength / strongest).astype(np.uint8)
 
 def pixelate(image, block_size=8):
     if block_size < 1:

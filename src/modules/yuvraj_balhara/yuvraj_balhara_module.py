@@ -2,6 +2,7 @@ import imageio  # For general image loading (can use Pillow too)
 import numpy as np
 import PySide6.QtCore
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QGridLayout,
@@ -87,6 +88,18 @@ class PixelateParamsWidget(BaseParamsWidget):
     def get_params(self):
         return {"block_size": self.block_size.value()}
 
+class SobelParamsWidget(BaseParamsWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+
+        self.sketch_checkbox = QCheckBox("Sketch mode (dark lines on white)")
+        layout.addWidget(self.sketch_checkbox)
+        layout.addStretch()
+
+    def get_params(self):
+        return {"sketch": self.sketch_checkbox.isChecked()}
+
 # Define a custom control widget
 class YuvrajControlsWidget(QWidget):
     # Signal to request processing from the module manager
@@ -115,7 +128,7 @@ class YuvrajControlsWidget(QWidget):
             "Contrast Stretching": ContrastStretchingParamsWidget,
             "Laplacian Sharpening": SharpeningParamsWidget,
             "Histogram Equalization": BaseParamsWidget,
-            "Sobel Edge Detection": BaseParamsWidget,
+            "Sobel Edge Detection": SobelParamsWidget,
             "Pixelate": PixelateParamsWidget,
         }
 
@@ -198,7 +211,10 @@ class YuvrajImageModule(IImageModule):
             return equalize_histogram(image_data)
 
         if operation == "Sobel Edge Detection":
-            return sobel_edges(image_data)
+            edges = sobel_edges(image_data)
+            if params.get("sketch", False):
+                return 255 - edges
+            return edges
 
         if operation == "Pixelate":
             return pixelate(image_data, params["block_size"])
