@@ -11,18 +11,25 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QVBoxLayout,
     QWidget,
+    QSpinBox,
 )
 
 from image_data_store import ImageDataStore
 from modules.i_image_module import IImageModule
-from modules.yuvraj_balhara.filters import sharpen_laplacian, stretch_contrast
+from modules.yuvraj_balhara.filters import (
+    sharpen_laplacian, 
+    stretch_contrast, 
+    equalize_histogram, 
+    sobel_edges,
+    pixelate
+)
 
 
 # --- Parameter Widgets for Different Operations ---
 class BaseParamsWidget(QWidget):
     """Base class for parameter widgets to ensure a consistent interface."""
     def get_params(self) -> dict:
-        raise NotImplementedError
+        return {}
 
 class ContrastStretchingParamsWidget(BaseParamsWidget):
     """A widget for Contrast Stretching parameters."""
@@ -65,6 +72,21 @@ class SharpeningParamsWidget(BaseParamsWidget):
     def get_params(self):
         return {}
 
+class PixelateParamsWidget(BaseParamsWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+
+        layout.addWidget(QLabel("Block size (pixels):"))
+        self.block_size = QSpinBox()
+        self.block_size.setRange(1, 64)
+        self.block_size.setValue(8)
+        layout.addWidget(self.block_size)
+        layout.addStretch()
+
+    def get_params(self):
+        return {"block_size": self.block_size.value()}
+
 # Define a custom control widget
 class YuvrajControlsWidget(QWidget):
     # Signal to request processing from the module manager
@@ -92,6 +114,9 @@ class YuvrajControlsWidget(QWidget):
         operations = {
             "Contrast Stretching": ContrastStretchingParamsWidget,
             "Laplacian Sharpening": SharpeningParamsWidget,
+            "Histogram Equalization": BaseParamsWidget,
+            "Sobel Edge Detection": BaseParamsWidget,
+            "Pixelate": PixelateParamsWidget,
         }
 
         for name, widget_class in operations.items():
@@ -168,5 +193,14 @@ class YuvrajImageModule(IImageModule):
 
         if operation == "Contrast Stretching":
             return stretch_contrast(image_data, params["new_min"], params["new_max"])
+
+        if operation == "Histogram Equalization":
+            return equalize_histogram(image_data)
+
+        if operation == "Sobel Edge Detection":
+            return sobel_edges(image_data)
+
+        if operation == "Pixelate":
+            return pixelate(image_data, params["block_size"])
 
         raise ValueError(f"Unknown operation: {operation}")
